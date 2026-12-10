@@ -692,7 +692,7 @@ def fallback_answer(sources):
 
 
 # =====================================================
-# 15. SPEECH OUTPUT BUTTON
+# 15. SPEECH OUTPUT BUTTON - FIXED
 # =====================================================
 
 def render_speech_button(answer, button_id):
@@ -701,8 +701,6 @@ def render_speech_button(answer, button_id):
         answer,
         ensure_ascii=False
     )
-
-    safe_id = json.dumps(str(button_id))
 
     speech_html = f"""
     <div style="
@@ -750,11 +748,9 @@ def render_speech_button(answer, button_id):
     </div>
 
     <script>
-
     (() => {{
 
         const answer = {safe_answer};
-        const uniqueId = {safe_id};
 
         const speakButton =
             document.getElementById("speak");
@@ -765,57 +761,71 @@ def render_speech_button(answer, button_id):
         const status =
             document.getElementById("status");
 
-        function getSynth() {{
-            return window.parent.speechSynthesis;
-        }}
+        let currentUtterance = null;
 
-        speakButton.addEventListener("click", () => {{
+        function speakAnswer() {{
 
             try {{
 
-                const synth = getSynth();
+                if (
+                    !window.speechSynthesis ||
+                    !window.SpeechSynthesisUtterance
+                ) {{
+                    status.innerText =
+                        "المتصفح لا يدعم تشغيل الصوت";
+                    return;
+                }}
+
+                const synth = window.speechSynthesis;
 
                 synth.cancel();
 
-                const utterance =
-                    new window.parent.SpeechSynthesisUtterance(
+                currentUtterance =
+                    new window.SpeechSynthesisUtterance(
                         answer
                     );
 
-                utterance.lang = "ar-EG";
-                utterance.rate = 0.9;
-                utterance.pitch = 1;
+                currentUtterance.lang = "ar-EG";
+                currentUtterance.rate = 0.9;
+                currentUtterance.pitch = 1;
 
-                utterance.onstart = () => {{
+                currentUtterance.onstart = () => {{
                     status.innerText =
                         "🔊 جاري قراءة الإجابة...";
                 }};
 
-                utterance.onend = () => {{
+                currentUtterance.onend = () => {{
                     status.innerText =
                         "انتهت قراءة الإجابة";
                 }};
 
-                utterance.onerror = (event) => {{
+                currentUtterance.onerror = (event) => {{
                     status.innerText =
-                        "تعذر تشغيل الصوت: " + event.error;
+                        "فشل تشغيل الصوت: " + event.error;
                 }};
 
-                synth.speak(utterance);
+                synth.speak(currentUtterance);
+
+                status.innerText =
+                    "جاري تجهيز الصوت...";
 
             }} catch(error) {{
 
                 status.innerText =
-                    "المتصفح لم يسمح بتشغيل الصوت";
+                    "خطأ في تشغيل الصوت: " + error.message;
 
             }}
+        }}
 
-        }});
+        speakButton.addEventListener(
+            "click",
+            speakAnswer
+        );
 
         stopButton.addEventListener("click", () => {{
 
             try {{
-                getSynth().cancel();
+                window.speechSynthesis.cancel();
                 status.innerText = "تم إيقاف الصوت";
             }} catch(error) {{
                 status.innerText = "تعذر إيقاف الصوت";
@@ -824,7 +834,6 @@ def render_speech_button(answer, button_id):
         }});
 
     }})();
-
     </script>
     """
 
