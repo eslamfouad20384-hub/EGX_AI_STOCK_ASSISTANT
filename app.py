@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 
 
 # =====================================================
-# إعدادات التطبيق
+# 1. CONFIGURATION
 # =====================================================
 
 st.set_page_config(
@@ -36,6 +36,11 @@ MAX_PAGE_CHARS = 5000
 HEADERS = {
     "User-Agent": "Mozilla/5.0 Chrome/120.0 Safari/537.36"
 }
+
+
+# =====================================================
+# 2. DESIGN
+# =====================================================
 
 st.markdown("""
 <style>
@@ -65,13 +70,13 @@ div[data-testid="stChatMessage"] {
 
 <div class="hero">
 <h1>🤖 EGX AI PRO ASSISTANT</h1>
-<p>محادثة ذكية • بحث الإنترنت • محادثة صوتية بالعربي</p>
+<p>محادثة ذكية • بحث الإنترنت • صوت عربي</p>
 </div>
 """, unsafe_allow_html=True)
 
 
 # =====================================================
-# الذاكرة المؤقتة
+# 3. SESSION STATE
 # =====================================================
 
 defaults = {
@@ -90,31 +95,41 @@ for key, value in defaults.items():
 
 
 # =====================================================
-# مفتاح OpenRouter
+# 4. API KEY
 # =====================================================
 
 def get_api_key():
+
     try:
         key = st.secrets.get("OPENROUTER_API_KEY", "")
+
         if key:
             return str(key).strip()
+
     except Exception:
         pass
 
-    return os.getenv("OPENROUTER_API_KEY", "").strip()
+    return os.getenv(
+        "OPENROUTER_API_KEY", ""
+    ).strip()
 
 
 # =====================================================
-# تحويل الصوت إلى نص عربي
+# 5. AUDIO TO TEXT
 # =====================================================
 
 def transcribe_audio(audio_file):
+
     try:
+
         recognizer = sr.Recognizer()
 
         audio_bytes = audio_file.getvalue()
 
-        with sr.AudioFile(io.BytesIO(audio_bytes)) as source:
+        with sr.AudioFile(
+            io.BytesIO(audio_bytes)
+        ) as source:
+
             audio_data = recognizer.record(source)
 
         text = recognizer.recognize_google(
@@ -125,27 +140,35 @@ def transcribe_audio(audio_file):
         return text.strip(), None
 
     except sr.UnknownValueError:
-        return None, "مش قادر أفهم الكلام بوضوح. جرّب تتكلم تاني."
+
+        return None, (
+            "مش قادر أفهم الكلام بوضوح. "
+            "جرّب تتكلم تاني."
+        )
 
     except sr.RequestError as exc:
+
         return None, (
-            "خدمة تحويل الصوت لنص مش متاحة حاليًا. "
+            "خدمة تحويل الصوت لنص غير متاحة حاليًا: "
             + str(exc)[:150]
         )
 
     except Exception as exc:
+
         return None, (
-            "حصل خطأ أثناء معالجة التسجيل: "
+            "خطأ أثناء معالجة التسجيل: "
             + str(exc)[:180]
         )
 
 
 # =====================================================
-# التحقق من روابط الإنترنت
+# 6. SAFE URL CHECK
 # =====================================================
 
 def is_public_url(url):
+
     try:
+
         parsed = urlparse(url)
 
         if parsed.scheme not in ("http", "https"):
@@ -162,13 +185,16 @@ def is_public_url(url):
             return False
 
         addresses = socket.getaddrinfo(
-            host, None, type=socket.SOCK_STREAM
+            host,
+            None,
+            type=socket.SOCK_STREAM
         )
 
         if not addresses:
             return False
 
         for item in addresses:
+
             ip = ipaddress.ip_address(
                 item[4][0].split("%")[0]
             )
@@ -183,13 +209,15 @@ def is_public_url(url):
 
 
 # =====================================================
-# البحث - DuckDuckGo
+# 7. DUCKDUCKGO SEARCH
 # =====================================================
 
 def search_duckduckgo(query):
+
     results = []
 
     try:
+
         response = requests.get(
             "https://html.duckduckgo.com/html/",
             params={"q": query},
@@ -199,30 +227,50 @@ def search_duckduckgo(query):
 
         response.raise_for_status()
 
-        soup = BeautifulSoup(response.text, "html.parser")
+        soup = BeautifulSoup(
+            response.text,
+            "html.parser"
+        )
 
         for item in soup.select(".result"):
+
             anchor = item.select_one("a.result__a")
 
             if not anchor:
                 continue
 
-            title = anchor.get_text(" ", strip=True)
-            url = anchor.get("href", "").strip()
+            title = anchor.get_text(
+                " ",
+                strip=True
+            )
 
-            snippet_node = item.select_one(".result__snippet")
+            url = anchor.get(
+                "href", ""
+            ).strip()
+
+            snippet_node = item.select_one(
+                ".result__snippet"
+            )
+
             snippet = (
-                snippet_node.get_text(" ", strip=True)
+                snippet_node.get_text(
+                    " ",
+                    strip=True
+                )
                 if snippet_node else ""
             )
 
-            if title and url.startswith(("http://", "https://")):
-                if is_public_url(url):
-                    results.append({
-                        "title": title,
-                        "url": url,
-                        "snippet": snippet
-                    })
+            if (
+                title
+                and url.startswith(("http://", "https://"))
+                and is_public_url(url)
+            ):
+
+                results.append({
+                    "title": title,
+                    "url": url,
+                    "snippet": snippet
+                })
 
             if len(results) >= 7:
                 break
@@ -234,32 +282,46 @@ def search_duckduckgo(query):
 
 
 # =====================================================
-# البحث - Bing News
+# 8. BING NEWS SEARCH
 # =====================================================
 
 def search_bing(query):
+
     results = []
 
     try:
+
         response = requests.get(
             "https://www.bing.com/news/search",
-            params={"q": query, "format": "rss"},
+            params={
+                "q": query,
+                "format": "rss"
+            },
             headers=HEADERS,
             timeout=(5, 10)
         )
 
         response.raise_for_status()
 
-        soup = BeautifulSoup(response.text, "xml")
+        soup = BeautifulSoup(
+            response.text,
+            "xml"
+        )
 
         for item in soup.find_all("item"):
+
             title = (
-                item.title.get_text(" ", strip=True)
+                item.title.get_text(
+                    " ",
+                    strip=True
+                )
                 if item.title else ""
             )
 
             url = (
-                item.link.get_text(strip=True)
+                item.link.get_text(
+                    strip=True
+                )
                 if item.link else ""
             )
 
@@ -269,16 +331,21 @@ def search_bing(query):
             )
 
             snippet = BeautifulSoup(
-                description, "html.parser"
+                description,
+                "html.parser"
             ).get_text(" ", strip=True)
 
-            if title and url.startswith(("http://", "https://")):
-                if is_public_url(url):
-                    results.append({
-                        "title": title,
-                        "url": url,
-                        "snippet": snippet
-                    })
+            if (
+                title
+                and url.startswith(("http://", "https://"))
+                and is_public_url(url)
+            ):
+
+                results.append({
+                    "title": title,
+                    "url": url,
+                    "snippet": snippet
+                })
 
             if len(results) >= 5:
                 break
@@ -290,21 +357,34 @@ def search_bing(query):
 
 
 # =====================================================
-# مدير البحث
+# 9. SEARCH MANAGER
 # =====================================================
 
 def search_internet(query):
+
     combined = []
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
+    with ThreadPoolExecutor(
+        max_workers=2
+    ) as executor:
+
         futures = [
-            executor.submit(search_duckduckgo, query),
-            executor.submit(search_bing, query)
+            executor.submit(
+                search_duckduckgo,
+                query
+            ),
+            executor.submit(
+                search_bing,
+                query
+            )
         ]
 
         for future in as_completed(futures):
+
             try:
-                combined.extend(future.result())
+                combined.extend(
+                    future.result()
+                )
             except Exception:
                 pass
 
@@ -312,6 +392,7 @@ def search_internet(query):
     seen = set()
 
     for item in combined:
+
         if item["url"] in seen:
             continue
 
@@ -325,16 +406,18 @@ def search_internet(query):
 
 
 # =====================================================
-# قراءة صفحات الإنترنت
+# 10. READ WEB PAGE
 # =====================================================
 
 def read_page(source):
+
     url = source["url"]
 
     if not is_public_url(url):
         return None
 
     try:
+
         response = requests.get(
             url,
             headers=HEADERS,
@@ -362,15 +445,26 @@ def read_page(source):
         )
 
         if not content:
-            soup = BeautifulSoup(response.text, "html.parser")
+
+            soup = BeautifulSoup(
+                response.text,
+                "html.parser"
+            )
 
             for tag in soup([
-                "script", "style", "header",
-                "footer", "nav", "noscript"
+                "script",
+                "style",
+                "header",
+                "footer",
+                "nav",
+                "noscript"
             ]):
                 tag.decompose()
 
-            content = soup.get_text(" ", strip=True)
+            content = soup.get_text(
+                " ",
+                strip=True
+            )
 
         content = (content or "").strip()
 
@@ -388,30 +482,42 @@ def read_page(source):
 
 
 # =====================================================
-# محرك البحث والتحليل
+# 11. RESEARCH ENGINE
 # =====================================================
 
 def research(query, deep=True):
+
     sources = search_internet(query)
 
-    selected = sources[:MAX_PAGES if deep else 2]
+    selected = sources[
+        :MAX_PAGES if deep else 2
+    ]
+
     pages = []
 
     if selected:
+
         with ThreadPoolExecutor(
             max_workers=min(4, len(selected))
         ) as executor:
 
             futures = [
-                executor.submit(read_page, source)
+                executor.submit(
+                    read_page,
+                    source
+                )
                 for source in selected
             ]
 
             for future in as_completed(futures):
+
                 try:
+
                     page = future.result()
+
                     if page:
                         pages.append(page)
+
                 except Exception:
                     pass
 
@@ -419,7 +525,7 @@ def research(query, deep=True):
 
 
 # =====================================================
-# تعليمات المساعد
+# 12. AI SYSTEM PROMPT
 # =====================================================
 
 SYSTEM_PROMPT = """
@@ -427,36 +533,42 @@ SYSTEM_PROMPT = """
 
 تحدث باللغة العربية المصرية الواضحة.
 
-- افهم السؤال وسياق المحادثة السابقة.
-- أجب مباشرة وبطريقة منظمة.
-- استخدم البحث للمعلومات الحديثة.
-- لا تخترع أرقامًا أو أخبارًا أو مصادر.
-- ضع إحالات [1] و[2] بجانب المعلومات المستمدة من المصادر.
-- وضح تعارض المصادر أو نقص المعلومات.
-- ميّز بين الحقيقة والتحليل والتوقع.
-- لا تدّعِ أنك بحثت إذا لم تتوفر نتائج.
+قواعد الإجابة:
+
+1. افهم السؤال وسياق المحادثة السابقة.
+2. أجب بشكل مباشر ومنظم.
+3. استخدم البحث للمعلومات الحديثة.
+4. لا تخترع أرقامًا أو أخبارًا أو مصادر.
+5. ضع إحالات [1] و[2] بجوار المعلومات من المصادر.
+6. وضح تعارض المصادر أو نقص المعلومات.
+7. ميّز بين الحقيقة والتحليل والتوقع.
+8. لا تدّعِ أنك بحثت إذا لم تتوفر نتائج.
 
 في البورصة المصرية:
 - وضح تاريخ البيانات ومصدرها.
 - لا تخلط بين آخر إغلاق والسعر اللحظي.
-- لا تضمن أرباحًا أو نتائج مستقبلية.
-- لا تخترع بيانات فنية أو مالية.
+- لا تضمن الأرباح.
+- لا تخترع بيانات مالية أو فنية.
 """
 
 
 # =====================================================
-# الاتصال بالذكاء الاصطناعي
+# 13. OPENROUTER ENGINE
 # =====================================================
 
 def ask_ai(question, pages, history):
+
     api_key = get_api_key()
 
     if not api_key:
-        return None, "مفتاح OpenRouter غير موجود في Secrets."
+        return None, (
+            "مفتاح OpenRouter غير موجود في Secrets."
+        )
 
     context = ""
 
     for index, page in enumerate(pages, 1):
+
         context += (
             f"\nالمصدر [{index}]\n"
             f"العنوان: {page['title']}\n"
@@ -464,43 +576,54 @@ def ask_ai(question, pages, history):
             f"المحتوى:\n{page['content']}\n"
         )
 
-    messages = [{
-        "role": "system",
-        "content": SYSTEM_PROMPT
-    }]
+    messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        }
+    ]
 
     for item in history[-MAX_HISTORY:]:
+
         role = item.get("role")
 
         if role in ("user", "assistant"):
+
             messages.append({
                 "role": role,
-                "content": str(item.get("content", ""))[:3000]
+                "content": str(
+                    item.get("content", "")
+                )[:3000]
             })
 
     messages.append({
         "role": "user",
         "content": (
             f"سؤال المستخدم:\n{question}\n\n"
-            f"نتائج البحث:\n{context if context else 'لا توجد صفحات مستخرجة.'}"
+            f"نتائج البحث:\n"
+            f"{context if context else 'لا توجد صفحات مستخرجة.'}"
         )
     })
 
     try:
+
         response = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
+
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
                 "HTTP-Referer": "https://github.com/",
                 "X-Title": "EGX AI PRO Assistant"
             },
+
             json={
                 "model": MODEL_NAME,
                 "messages": messages,
                 "temperature": 0.25,
                 "max_tokens": 1800
             },
+
             timeout=(10, 55)
         )
 
@@ -508,16 +631,23 @@ def ask_ai(question, pages, history):
             return None, "مفتاح OpenRouter غير صحيح."
 
         if response.status_code == 402:
-            return None, "مزود النموذج رفض الطلب بسبب الرصيد أو سياسة الاستخدام."
+            return None, (
+                "مزود النموذج رفض الطلب بسبب الرصيد "
+                "أو سياسة الاستخدام."
+            )
 
         if response.status_code == 429:
-            return None, "وصلت للحد المؤقت للطلبات. جرّب بعد شوية."
+            return None, (
+                "وصلت للحد المؤقت للطلبات. جرّب بعد شوية."
+            )
 
         response.raise_for_status()
 
         data = response.json()
 
-        answer = data["choices"][0]["message"]["content"]
+        answer = data[
+            "choices"
+        ][0]["message"]["content"]
 
         if not answer:
             return None, "النموذج رجّع إجابة فارغة."
@@ -528,20 +658,30 @@ def ask_ai(question, pages, history):
         return None, "الاتصال بالنموذج استغرق وقتًا طويلًا."
 
     except Exception as exc:
-        return None, "خطأ في الاتصال: " + str(exc)[:200]
+        return None, (
+            "خطأ في الاتصال: " + str(exc)[:200]
+        )
 
 
 # =====================================================
-# إجابة بديلة لو الذكاء الاصطناعي لم يعمل
+# 14. FALLBACK ANSWER
 # =====================================================
 
 def fallback_answer(sources):
-    if not sources:
-        return "ملقتش نتائج بحث متاحة حاليًا. جرّب تاني."
 
-    answer = "تعذر الحصول على إجابة من النموذج. دي نتائج البحث:\n\n"
+    if not sources:
+        return (
+            "ملقتش نتائج بحث متاحة حاليًا. "
+            "جرّب تاني."
+        )
+
+    answer = (
+        "تعذر الحصول على إجابة من النموذج. "
+        "دي نتائج البحث المتاحة:\n\n"
+    )
 
     for index, item in enumerate(sources[:7], 1):
+
         answer += (
             f"**[{index}] {item['title']}**\n\n"
             f"{item['snippet']}\n\n"
@@ -552,44 +692,156 @@ def fallback_answer(sources):
 
 
 # =====================================================
-# الرد الصوتي
+# 15. SPEECH OUTPUT BUTTON
 # =====================================================
 
-def speak_answer(answer):
+def render_speech_button(answer, button_id):
+
     safe_answer = json.dumps(
         answer,
         ensure_ascii=False
     )
 
-    code = f"""
+    safe_id = json.dumps(str(button_id))
+
+    speech_html = f"""
+    <div style="
+        background:#10243a;
+        border:1px solid #31516e;
+        border-radius:12px;
+        padding:12px;
+        font-family:Arial;
+        text-align:center;
+    ">
+
+        <button id="speak" style="
+            background:#087f5b;
+            color:white;
+            border:0;
+            padding:13px;
+            border-radius:10px;
+            font-size:16px;
+            width:100%;
+            cursor:pointer;
+        ">
+            🔊 اسمع الإجابة
+        </button>
+
+        <button id="stop" style="
+            background:#9b2226;
+            color:white;
+            border:0;
+            padding:9px 18px;
+            border-radius:9px;
+            margin-top:8px;
+            cursor:pointer;
+        ">
+            ⏹ إيقاف الصوت
+        </button>
+
+        <p id="status" style="
+            color:#c5d6e8;
+            font-size:13px;
+            margin:10px 0 0;
+        ">
+            جاهز لتشغيل الإجابة
+        </p>
+
+    </div>
+
     <script>
-    try {{
-        const synth = window.parent.speechSynthesis;
-        synth.cancel();
 
-        const utterance =
-            new window.parent.SpeechSynthesisUtterance({safe_answer});
+    (() => {{
 
-        utterance.lang = "ar-EG";
-        utterance.rate = 1;
-        utterance.pitch = 1;
+        const answer = {safe_answer};
+        const uniqueId = {safe_id};
 
-        synth.speak(utterance);
-    }} catch(e) {{
-        console.log(e);
-    }}
+        const speakButton =
+            document.getElementById("speak");
+
+        const stopButton =
+            document.getElementById("stop");
+
+        const status =
+            document.getElementById("status");
+
+        function getSynth() {{
+            return window.parent.speechSynthesis;
+        }}
+
+        speakButton.addEventListener("click", () => {{
+
+            try {{
+
+                const synth = getSynth();
+
+                synth.cancel();
+
+                const utterance =
+                    new window.parent.SpeechSynthesisUtterance(
+                        answer
+                    );
+
+                utterance.lang = "ar-EG";
+                utterance.rate = 0.9;
+                utterance.pitch = 1;
+
+                utterance.onstart = () => {{
+                    status.innerText =
+                        "🔊 جاري قراءة الإجابة...";
+                }};
+
+                utterance.onend = () => {{
+                    status.innerText =
+                        "انتهت قراءة الإجابة";
+                }};
+
+                utterance.onerror = (event) => {{
+                    status.innerText =
+                        "تعذر تشغيل الصوت: " + event.error;
+                }};
+
+                synth.speak(utterance);
+
+            }} catch(error) {{
+
+                status.innerText =
+                    "المتصفح لم يسمح بتشغيل الصوت";
+
+            }}
+
+        }});
+
+        stopButton.addEventListener("click", () => {{
+
+            try {{
+                getSynth().cancel();
+                status.innerText = "تم إيقاف الصوت";
+            }} catch(error) {{
+                status.innerText = "تعذر إيقاف الصوت";
+            }}
+
+        }});
+
+    }})();
+
     </script>
     """
 
-    st.components.v1.html(code, height=0)
+    st.components.v1.html(
+        speech_html,
+        height=155,
+        scrolling=False
+    )
 
 
 # =====================================================
-# الشريط الجانبي
+# 16. SIDEBAR
 # =====================================================
 
 with st.sidebar:
-    st.title("⚙️ الإعدادات")
+
+    st.title("⚙️ إعدادات المساعد")
 
     st.session_state.search_enabled = st.toggle(
         "البحث التلقائي",
@@ -607,7 +859,7 @@ with st.sidebar:
     )
 
     st.session_state.voice_enabled = st.toggle(
-        "الرد الصوتي",
+        "إظهار زر الصوت",
         value=True
     )
 
@@ -622,22 +874,27 @@ with st.sidebar:
 
     st.divider()
 
-    if st.button("🗑️ محادثة جديدة", use_container_width=True):
+    if st.button(
+        "🗑️ محادثة جديدة",
+        use_container_width=True
+    ):
+
         st.session_state.messages = []
         st.session_state.pending_question = ""
         st.session_state.processed_audio_hash = ""
+
         st.rerun()
 
 
 # =====================================================
-# واجهة الميكروفون الجديدة
+# 17. VOICE INPUT
 # =====================================================
 
 st.subheader("🎙️ اسألني بصوتك")
 
 st.caption(
-    "اضغط على زر التسجيل، اتكلم، وبعد ما تخلص اضغط إيقاف. "
-    "التطبيق هيحوّل كلامك لنص ويبعت السؤال تلقائيًا."
+    "ابدأ التسجيل، اتكلم، وبعد ما تخلص أوقف التسجيل. "
+    "السؤال هيتبعت تلقائيًا."
 )
 
 audio_value = st.audio_input(
@@ -647,6 +904,7 @@ audio_value = st.audio_input(
 )
 
 if audio_value is not None:
+
     audio_bytes = audio_value.getvalue()
 
     audio_hash = hashlib.sha256(
@@ -655,7 +913,9 @@ if audio_value is not None:
 
     if audio_hash != st.session_state.processed_audio_hash:
 
-        with st.spinner("🎧 جاري تحويل صوتك إلى نص عربي..."):
+        with st.spinner(
+            "🎧 جاري تحويل صوتك إلى نص عربي..."
+        ):
 
             recognized_text, voice_error = transcribe_audio(
                 audio_value
@@ -664,6 +924,7 @@ if audio_value is not None:
         st.session_state.processed_audio_hash = audio_hash
 
         if recognized_text:
+
             st.success("تم التعرف على كلامك:")
             st.write(recognized_text)
 
@@ -679,147 +940,201 @@ st.divider()
 
 
 # =====================================================
-# عرض المحادثة السابقة
+# 18. DISPLAY HISTORY
 # =====================================================
 
 st.subheader("💬 المحادثة")
 
-for message in st.session_state.messages:
+for index, message in enumerate(
+    st.session_state.messages
+):
 
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+    role = message.get("role", "assistant")
 
-        if message["role"] == "assistant":
+    with st.chat_message(role):
+
+        st.markdown(
+            message.get("content", "")
+        )
+
+        if role == "assistant":
+
+            if st.session_state.voice_enabled:
+
+                render_speech_button(
+                    message.get("content", ""),
+                    f"history_{index}"
+                )
+
             sources = message.get("sources", [])
 
             if sources:
+
                 with st.expander("🔗 مصادر الإجابة"):
-                    for index, source in enumerate(sources, 1):
+
+                    for source_index, source in enumerate(
+                        sources, 1
+                    ):
+
                         st.markdown(
-                            f"**[{index}] {source['title']}**\n\n"
+                            f"**[{source_index}] {source['title']}**\n\n"
                             f"{source['url']}"
                         )
 
 
 # =====================================================
-# استقبال السؤال الكتابي أو الصوتي
+# 19. RECEIVE USER QUESTION
 # =====================================================
 
-typed_question = st.chat_input("اكتب سؤالك هنا...")
+typed_question = st.chat_input(
+    "اكتب سؤالك هنا..."
+)
 
 pending_question = st.session_state.pending_question
 
 question = typed_question or pending_question
 
 if question:
+
+    question = str(question).strip()
+
     st.session_state.pending_question = ""
 
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
+    if question:
 
-    with st.chat_message("user"):
-        st.markdown(question)
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question
+        })
 
-    with st.chat_message("assistant"):
+        with st.chat_message("user"):
+            st.markdown(question)
 
-        status = st.status(
-            "جاري تنفيذ السؤال...",
-            expanded=True
-        )
+        with st.chat_message("assistant"):
 
-        sources = []
-        pages = []
-
-        try:
-            if st.session_state.search_enabled:
-                status.write("🔎 البحث على الإنترنت...")
-
-                sources, pages = research(
-                    question,
-                    deep=st.session_state.deep_search
-                )
-
-                status.write(
-                    f"تم العثور على {len(sources)} نتيجة."
-                )
-
-                status.write(
-                    f"تم استخراج {len(pages)} صفحة."
-                )
-
-            status.write("🧠 جاري إعداد الإجابة...")
-
-            answer, error = ask_ai(
-                question,
-                pages,
-                st.session_state.messages[:-1]
+            status = st.status(
+                "جاري تنفيذ السؤال...",
+                expanded=True
             )
 
-            if error:
-                if sources:
-                    answer = fallback_answer(sources)
-                    answer += "\n\nملاحظة: " + error
-                else:
-                    answer = (
-                        "تعذر الحصول على إجابة حاليًا.\n\n"
-                        + error
+            sources = []
+            pages = []
+
+            try:
+
+                if st.session_state.search_enabled:
+
+                    status.write(
+                        "🔎 البحث على الإنترنت..."
                     )
 
-            status.update(
-                label="اكتمل الطلب",
-                state="complete",
-                expanded=False
-            )
+                    sources, pages = research(
+                        question,
+                        deep=st.session_state.deep_search
+                    )
 
-            st.markdown(answer)
+                    status.write(
+                        f"تم العثور على {len(sources)} نتيجة."
+                    )
 
-            if st.session_state.show_sources and sources:
-                with st.expander("🔗 مصادر البحث"):
-                    for index, source in enumerate(sources, 1):
-                        st.markdown(
-                            f"**[{index}] {source['title']}**\n\n"
-                            f"{source['url']}\n\n"
-                            f"{source['snippet']}"
+                    status.write(
+                        f"تم استخراج {len(pages)} صفحة."
+                    )
+
+                status.write(
+                    "🧠 جاري إعداد الإجابة..."
+                )
+
+                answer, error = ask_ai(
+                    question,
+                    pages,
+                    st.session_state.messages[:-1]
+                )
+
+                if error:
+
+                    if sources:
+
+                        answer = fallback_answer(sources)
+
+                        answer += (
+                            "\n\nملاحظة: " + error
                         )
 
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer,
-                "sources": (
-                    sources
-                    if st.session_state.show_sources
-                    else []
+                    else:
+
+                        answer = (
+                            "تعذر الحصول على إجابة حاليًا.\n\n"
+                            + error
+                        )
+
+                status.update(
+                    label="اكتمل الطلب",
+                    state="complete",
+                    expanded=False
                 )
-            })
 
-            if st.session_state.voice_enabled:
-                speak_answer(answer)
+                st.markdown(answer)
 
-        except Exception as exc:
-            error_message = (
-                "حصل خطأ أثناء تنفيذ الطلب: "
-                + str(exc)[:250]
-            )
+                if st.session_state.voice_enabled:
 
-            st.error(error_message)
+                    render_speech_button(
+                        answer,
+                        "new_answer"
+                    )
 
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": error_message,
-                "sources": []
-            })
+                if (
+                    st.session_state.show_sources
+                    and sources
+                ):
 
-    st.rerun()
+                    with st.expander("🔗 مصادر البحث"):
+
+                        for index, source in enumerate(
+                            sources, 1
+                        ):
+
+                            st.markdown(
+                                f"**[{index}] {source['title']}**\n\n"
+                                f"{source['url']}\n\n"
+                                f"{source['snippet']}"
+                            )
+
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer,
+                    "sources": (
+                        sources
+                        if st.session_state.show_sources
+                        else []
+                    )
+                })
+
+            except Exception as exc:
+
+                error_message = (
+                    "حصل خطأ أثناء تنفيذ الطلب: "
+                    + str(exc)[:250]
+                )
+
+                st.error(error_message)
+
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": error_message,
+                    "sources": []
+                })
+
+        st.rerun()
 
 
 # =====================================================
-# نهاية التطبيق
+# 20. FOOTER
 # =====================================================
 
 st.divider()
 
 st.caption(
-    "EGX AI PRO Assistant | Voice Chat | Web Search | AI"
+    "EGX AI PRO Assistant | "
+    "AI Chat | Web Search | Arabic Voice"
 )
