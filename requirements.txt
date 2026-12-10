@@ -1,5 +1,5 @@
-
-streamlit>=1.36,<2
+streamlit>=1.40
 requests>=2.31
 beautifulsoup4>=4.12
 trafilatura>=1.9
+SpeechRecognition>=3.10
