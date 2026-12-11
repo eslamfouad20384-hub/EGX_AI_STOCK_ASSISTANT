@@ -1,5 +1,0 @@
-streamlit
-requests
-trafilatura
-ddgs
-streamlit-mic-recorder
