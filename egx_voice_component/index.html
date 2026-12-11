@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:transparent;color:var(--text,#222)}
+.wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 0}
+button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;background:#1685d1;color:white;cursor:pointer}
+button.stop{background:#666}button:disabled{opacity:.55;cursor:default}
+#status{font-size:13px;color:var(--text,#555)}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <button id="start">🎤 ابدأ واتكلم</button>
+ <button id="cancel" class="stop" hidden>إلغاء</button>
+ <span id="status">اضغط وابدأ كلامك. هنبعت السؤال تلقائيًا بعد ما تسكت.</span>
+</div>
+<script>
+(function(){
+ const startBtn=document.getElementById('start'), cancelBtn=document.getElementById('cancel'), statusEl=document.getElementById('status');
+ let recognition=null, finalText='', silenceTimer=null, sent=false, active=false;
+ function send(type,payload){ parent.postMessage({isStreamlitMessage:true,type:type,...payload},'*'); }
+ function setHeight(){send('streamlit:setFrameHeight',{height:72});}
+ function componentValue(value){send('streamlit:setComponentValue',{value:value});}
+ function cleanup(){active=false;clearTimeout(silenceTimer);silenceTimer=null;startBtn.disabled=false;cancelBtn.hidden=true;}
+ function finish(){
+   if(!active||sent)return;
+   sent=true; clearTimeout(silenceTimer);
+   try{if(recognition)recognition.stop();}catch(e){}
+   const text=finalText.trim(); cleanup();
+   if(text){statusEl.textContent='تم التقاط السؤال؛ جاري إرساله...';componentValue({text:text,nonce:Date.now()});}
+   else{statusEl.textContent='ملحقتش أسمع كلام واضح. اضغط وجرّب تاني.';}
+ }
+ function armSilence(){clearTimeout(silenceTimer);silenceTimer=setTimeout(finish,1700);}
+ startBtn.onclick=function(){
+   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!SR){statusEl.textContent='التعرف الصوتي غير مدعوم هنا. افتح التطبيق في Google Chrome وحدّثه.';return;}
+   finalText='';sent=false;active=true;startBtn.disabled=true;cancelBtn.hidden=false;statusEl.textContent='🎧 سامعك... اتكلم براحتك';
+   recognition=new SR();recognition.lang='ar-EG';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
+   recognition.onresult=function(event){
+     let interim='';
+     for(let i=event.resultIndex;i<event.results.length;i++){
+       const phrase=event.results[i][0].transcript||'';
+       if(event.results[i].isFinal)finalText+=' '+phrase; else interim+=' '+phrase;
+     }
+     if((finalText+interim).trim()){statusEl.textContent='سمعت: '+(finalText+interim).trim().slice(-100)+' — هبعت بعد السكوت';armSilence();}
+   };
+   recognition.onerror=function(event){
+     if(event.error==='not-allowed'||event.error==='service-not-allowed'){cleanup();statusEl.textContent='اسمح للمتصفح باستخدام الميكروفون ثم جرّب تاني.';}
+     else if(event.error!=='no-speech'){statusEl.textContent='مشكلة في التقاط الصوت: '+event.error;}
+   };
+   recognition.onend=function(){if(active&&!sent){if(finalText.trim())finish();else{cleanup();statusEl.textContent='انتهى الاستماع من غير كلام واضح. اضغط وجرّب تاني.';}}};
+   try{recognition.start();}catch(e){cleanup();statusEl.textContent='تعذر بدء الميكروفون: '+e.message;}
+ };
+ cancelBtn.onclick=function(){sent=true;cleanup();try{if(recognition)recognition.abort();}catch(e){}finalText='';statusEl.textContent='تم إلغاء التسجيل.';};
+ window.addEventListener('message',function(event){const d=event.data||{};if(d.type==='streamlit:render'){send('streamlit:setFrameHeight',{height:72});}});
+ send('streamlit:componentReady',{apiVersion:1});setHeight();
+})();
+</script>
+</body></html>
