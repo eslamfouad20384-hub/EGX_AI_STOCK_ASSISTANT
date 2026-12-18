@@ -69,7 +69,7 @@ technical_tab, market_tab_main, portfolio_tab, smart_pm_tab, financial_tab, manu
 # =========================================================
 
 EGX100 = [
-  [
+  
     "ACAP.CA",
     "ACTF.CA",
     "AIDC.CA",
