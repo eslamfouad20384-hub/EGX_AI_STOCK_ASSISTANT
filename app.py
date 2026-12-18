@@ -8183,10 +8183,10 @@ with technical_tab:
 
                 progress.progress(
                   min(100, max(0, progress_value))
-                                                   (
+                                                 
 
 
-        status_text.success(
+        status_text.success
             "✅ انتهى الفحص بالكامل"
         )
 
