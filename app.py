@@ -8182,7 +8182,7 @@ with technical_tab:
               )
 
                 progress.progress(
-                min(100, max(0, progress_value))
+                )  min(100, max(0, progress_value))
 
         progress.progress(
             100
