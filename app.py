@@ -8175,14 +8175,15 @@ with technical_tab:
 
                 completed += 1
 
-                progress.progress(
-                    50 +
-                    int(
-                        completed /
-                        TOTAL_STOCKS *
-                        50
-                    )
-                )
+                scan_total = max(1, len(scan_symbols))
+
+progress_value = 50 + int(
+    completed / scan_total * 50
+)
+
+progress.progress(
+    min(100, max(0, progress_value))
+)
 
         progress.progress(
             100
