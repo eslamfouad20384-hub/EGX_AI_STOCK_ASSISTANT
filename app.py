@@ -8177,13 +8177,12 @@ with technical_tab:
 
                 scan_total = max(1, len(scan_symbols))
 
-progress_value = 50 + int(
-    completed / scan_total * 50
-)
+                progress_value = 50 + int(
+                completed / scan_total * 50
+              )
 
-progress.progress(
-    min(100, max(0, progress_value))
-)
+                progress.progress(
+                min(100, max(0, progress_value))
 
         progress.progress(
             100
