@@ -116,7 +116,6 @@ EGX100 = [
     "UBEE.CA",
     "VALU.CA",
     "VLMR.CA",
-    "VLMRA.CA"
     "COMI.CA",
     "MFPC.CA",
     "PHDC.CA",
